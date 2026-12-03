@@ -33,10 +33,14 @@ const assert = require("assert"), L = require("../src/lib.js");
   const old = Buffer.from(await L.zipStore(["EBOOT.PBP", "CORE.PBP", "launch.txt", "G.gba"].map((n) => ({ name: "PSP/GAME/G/" + n, data: enc.encode(n) }))).arrayBuffer());
   const r1 = L.repairZip(new Uint8Array(old)); assert.strictEqual(r1.games, 1);
   const names = r1.entries.map((e) => e.name);
-  for (const n of ["PSP/RETROARCH/retroarch.cfg", "PSP/RETROARCH/savefiles/", "PSP/RETROARCH/savestates/", "PSP/RETROARCH/system/"]) assert.ok(names.includes(n), "missing " + n);
+  for (const n of ["PSP/RETROARCH/retroarch.cfg", "PSP/RETROARCH/savefiles/", "PSP/RETROARCH/savestates/", "PSP/RETROARCH/system/", "PSP/RETROARCH/CONFIG/Snes9x 2005/Snes9x 2005.opt", "PSP/RETROARCH/CONFIG/Snes9x 2005/Snes9x 2005.cfg", "PSP/RETROARCH/CONFIG/PicoDrive/PicoDrive.opt", "PSP/RETROARCH/CONFIG/PicoDrive/PicoDrive.cfg"]) assert.ok(names.includes(n), "missing " + n);
   const fixedZip = Buffer.from(await L.zipStore(r1.entries).arrayBuffer());
   const r2 = L.repairZip(new Uint8Array(fixedZip)); assert.strictEqual(r2.added, 0); assert.strictEqual(r2.entries.length, r1.entries.length);
   const cfgE = L.zipList(new Uint8Array(fixedZip)).find((e) => e.name.endsWith("retroarch.cfg")); assert.ok(dec.decode(cfgE.bytes).startsWith(L.CFG_MARK));
+  const zl2 = L.zipList(new Uint8Array(fixedZip)), body = (n) => dec.decode(zl2.find((e) => e.name === n).bytes);
+  assert.strictEqual(body("PSP/RETROARCH/CONFIG/Snes9x 2005/Snes9x 2005.opt"), 'snes9x_2005_frameskip = "auto"\n');
+  assert.strictEqual(body("PSP/RETROARCH/CONFIG/PicoDrive/PicoDrive.cfg"), 'audio_latency = "128"\n');
+  assert.ok(!names.some((n) => /CONFIG\/gpSP/i.test(n)), "GBA settings must stay untouched");
   assert.strictEqual(L.repairZip(new Uint8Array(await L.zipStore([{ name: "x.txt", data: enc.encode("x") }]).arrayBuffer())).games, 0);
   assert.throws(() => L.zipList(new Uint8Array(10)), /not a zip/);
   // AT3 encoder: header and frame layout

@@ -88,14 +88,22 @@ const CFG_MARK='# ROM to PSP save settings';
 const SAVE_CFG=CFG_MARK+' (the PSP cores only read this file from PSP/RETROARCH; do not move it)\n'+
  'savefiles_in_content_dir = \"true\"\nsavestates_in_content_dir = \"true\"\nsavestate_auto_save = \"true\"\nsavestate_auto_load = \"true\"\n'+
  'autosave_interval = \"10\"\nsavestate_thumbnail_enable = \"false\"\nconfig_save_on_exit = \"false\"\n';
+// Auto frameskip for the SNES and Genesis cores (off by default): skips drawing a frame instead of letting audio crackle.
+// With it on, each core asks for 128 ms of audio; restarting the PSP audio to grow it fails ("Will continue without audio"),
+// so a per-core override starts audio at 128 ms and no restart is needed. GBA (gpSP) is left alone.
+const CORE_CFG={'Snes9x 2005':'snes9x_2005_frameskip','PicoDrive':'picodrive_frameskip'};
 const KEEP={savefiles:'Fallback folder for game saves (.srm). Do not delete this folder.\n',savestates:'Fallback folder for save states. Do not delete this folder.\n',system:'Cores look for BIOS files here. Do not delete this folder.\n'};
 function saveFiles(base,shared){ // shared=true: base is 'PSP/RETROARCH/' (config + folders the cores need). A game folder needs nothing extra: its saves go next to the ROM.
   if(!shared)return [];
   const enc=new TextEncoder(), out=[{name:base},{name:base+'retroarch.cfg',data:enc.encode(SAVE_CFG)}];
   for(const k of ['savefiles','savestates','system'])out.push({name:base+k+'/'},{name:base+k+'/README.txt',data:enc.encode(KEEP[k])});
+  out.push({name:base+'CONFIG/'});
+  for(const c in CORE_CFG)out.push({name:base+'CONFIG/'+c+'/'},
+    {name:base+'CONFIG/'+c+'/'+c+'.opt',data:enc.encode(CORE_CFG[c]+' = "auto"\n')},
+    {name:base+'CONFIG/'+c+'/'+c+'.cfg',data:enc.encode('audio_latency = "128"\n')});
   return out;
 }
-// Repairs a zip made by an older ROM to PSP: adds PSP/RETROARCH/retroarch.cfg and its save folders, and resets file permissions to
+// Repairs a zip made by an older ROM to PSP: adds PSP/RETROARCH/retroarch.cfg, its save folders and the SNES/Genesis frameskip files, and resets file permissions to
 // -rw-r--r--. Everything else is copied untouched (no re-compressing). Returns {entries, games, added, notes}.
 function repairZip(bytes){
   const list=zipList(bytes), have=new Map(list.map(e=>[e.name.toLowerCase(),e])), notes=[], extra=[], bases=[], psp=new Set();

@@ -44,6 +44,7 @@ PSP/GAME/SONIC_THE_HEDGEHOG_2/
 PSP/RETROARCH/
   retroarch.cfg        the ONE settings file the cores read: saves next to the ROM, autosave, resume
   savefiles/ savestates/ system/   fallback folders the cores expect
+  CONFIG/Snes9x 2005/  CONFIG/PicoDrive/   auto frameskip for SNES and Genesis (.opt) + 128 ms audio (.cfg)
 ```
 
 The launcher reads `launch.txt`, loads `kernel_functions.prx`, and calls `exitspawn_kernel` with the core as the target and the ROM path as its second argument. That is the same argument layout RetroArch's own Salamander launcher uses, and a RetroArch PSP core treats `argv[1]` as the content to load.
@@ -134,3 +135,13 @@ Round 3 still lost progress (play, save in-game, quit, relaunch = blank game). R
 - If you already run real RetroArch on the PSP and have your own `PSP/RETROARCH/retroarch.cfg`, do not overwrite it. Add these lines to it:
   `savefiles_in_content_dir = "true"`, `savestates_in_content_dir = "true"`, `savestate_auto_save = "true"`, `savestate_auto_load = "true"`, `autosave_interval = "10"`.
 - Not yet confirmed on real PSP hardware. After saving in-game, wait about 10 s before pressing HOME the first time.
+
+## Fixes (Dec 2026, round 5): SNES and Genesis lag
+
+SNES and Genesis games ran slightly laggy with crackling audio (e.g. Street Fighter II Turbo fights, Mortal Kombat). The bundled cores are the official RetroArch 1.22.2 PSP builds and support automatic frameskip, but it is off by default.
+
+- Every build and Repair now write `PSP/RETROARCH/CONFIG/Snes9x 2005/Snes9x 2005.opt` and `PSP/RETROARCH/CONFIG/PicoDrive/PicoDrive.opt`, which set frameskip to `auto`: when the PSP falls behind, the core skips drawing a frame instead of slowing the game and starving the audio.
+- With frameskip on, the core asks for 128 ms of audio. Growing the buffer means restarting the PSP audio, which fails (`Failed to initialize audio driver. Will continue without audio.`) and leaves the game silent. So each of those folders also gets a core override (`Snes9x 2005.cfg`, `PicoDrive.cfg`) with `audio_latency = "128"`: audio starts at that size and no restart happens. Sound sits about 64 ms later than before.
+- GBA (gpSP) is untouched.
+- Confirmed on a real PSP with Street Fighter II Turbo (SNES): plays with sound. Genesis uses the same settings but is not yet confirmed on hardware.
+
